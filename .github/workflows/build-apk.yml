@@ -86,7 +86,7 @@ jobs:
                       pendingSaveB64=b64;
                       runOnUiThread(new Runnable(){public void run(){
                           Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                          i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
+                          i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("text/plain");
                           i.putExtra(Intent.EXTRA_TITLE,name);
                           startActivityForResult(i,3);
                       }});
