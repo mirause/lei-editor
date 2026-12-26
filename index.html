@@ -79,7 +79,7 @@ code.addEventListener('keydown',e=>{
 document.getElementById('file').onchange=async e=>{persist();for(const f of e.target.files){docs.push({name:f.name,text:await f.text()});}cur=docs.length-1;persist();load();};
 function openFile(){if(window.AndroidBridge){AndroidBridge.openFile();}else document.getElementById('file').click();}
 window.onNativeFileB64=(name,b64)=>{const text=decodeURIComponent(escape(atob(b64)));window.onNativeFile(name.split('/').pop(),text);};
-window.onNativeFile=(name,text)=>{persist();docs.push({name:name,text:text});cur=docs.length-1;persist();load();alert('已開啟 '+name);};
+window.onNativeFile=(name,text)=>{persist();docs.push({name:name,text:text});cur=docs.length-1;localStorage.setItem('lei-editor-docs',JSON.stringify(docs));load();};
 function save(){persist();const base=docs[cur].name.replace(/\.[^.]*$/,'');
  const ext=prompt('儲存檔名（可改副檔名，如 .html .md .txt .js .css .py .json）',docs[cur].name);if(!ext)return;docs[cur].name=ext;renderTabs();
  if(window.AndroidBridge){AndroidBridge.saveFile(ext,btoa(unescape(encodeURIComponent(code.value))));return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code.value],{type:'text/plain'}));a.download=docs[cur].name;a.click();}
