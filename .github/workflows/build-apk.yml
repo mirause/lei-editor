@@ -20,7 +20,7 @@ jobs:
           gradle-version: '8.7'
       - name: Generate Android project
         run: |
-          mkdir -p app/src/main/java/com/mirause/leieditor app/src/main/assets app/src/main/res/mipmap-xxxhdpi
+          mkdir -p app/src/main/java/com/mirause/app app/src/main/assets app/src/main/res/mipmap-xxxhdpi
           cp index.html app/src/main/assets/index.html
           cp icon-v3-512.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cat > settings.gradle <<'EOF'
@@ -44,7 +44,6 @@ jobs:
                   versionCode 1
                   versionName "1.0"
               }
-              compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
@@ -61,69 +60,32 @@ jobs:
               </application>
           </manifest>
           EOF
-          cat > app/src/main/java/com/mirause/leieditor/MainActivity.java <<'EOF2'
-          package com.mirause.leieditor;
+          cat > app/src/main/java/com/mirause/app/MainActivity.java <<'EOF'
+          package com.mirause.app;
           import android.app.Activity;
-          import android.content.*;
-          import android.database.Cursor;
-          import android.net.Uri;
-          import android.os.*;
-          import android.provider.*;
-          import android.webkit.*;
-          import android.widget.Toast;
-          import java.io.*;
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
           public class MainActivity extends Activity {
               private WebView webView;
-              public class Bridge {
-                  @JavascriptInterface public void openFile() {
-                      Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                      i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
-                      startActivityForResult(i, 1);
-                  }
-                  @JavascriptInterface public void saveFile(String name, String text) {
-                      try {
-                          ContentValues v = new ContentValues();
-                          v.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                          v.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
-                          Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                          OutputStream o = getContentResolver().openOutputStream(uri);
-                          o.write(text.getBytes("UTF-8")); o.close();
-                          runOnUiThread(new Runnable(){public void run(){Toast.makeText(MainActivity.this,"已儲存到下載資料夾："+name,Toast.LENGTH_LONG).show();}});
-                      } catch (Exception e) {
-                          final String msg=e.getMessage(); runOnUiThread(new Runnable(){public void run(){Toast.makeText(MainActivity.this,"儲存失敗："+msg,Toast.LENGTH_LONG).show();}});
-                      }
-                  }
-              }
-              @Override protected void onActivityResult(int req, int res, Intent data) {
-                  super.onActivityResult(req, res, data);
-                  if (req == 1 && res == RESULT_OK && data != null) {
-                      try {
-                          Uri uri = data.getData();
-                          String name = "開啟的檔案.txt";
-                          Cursor c = getContentResolver().query(uri, null, null, null, null);
-                          if (c != null && c.moveToFirst()) { int i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (i >= 0) name = c.getString(i); c.close(); }
-                          InputStream in = getContentResolver().openInputStream(uri);
-                          ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
-                          while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
-                          String text = b.toString("UTF-8");
-                          String js = "window.onNativeFile(" + org.json.JSONObject.quote(name) + "," + org.json.JSONObject.quote(text) + ")";
-                          webView.evaluateJavascript(js, null);
-                      } catch (Exception e) { Toast.makeText(this, "開啟失敗：" + e.getMessage(), Toast.LENGTH_LONG).show(); }
-                  }
-              }
-              @Override protected void onCreate(Bundle s) {
-                  super.onCreate(s);
+              @Override protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
                   webView = new WebView(this);
-                  WebSettings ws = webView.getSettings();
-                  ws.setJavaScriptEnabled(true); ws.setDomStorageEnabled(true); ws.setAllowFileAccess(true);
-                  webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
+                  WebSettings s = webView.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setAllowFileAccess(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
                   webView.setWebViewClient(new WebViewClient());
                   setContentView(webView);
                   webView.loadUrl("file:///android_asset/index.html");
               }
-              @Override public void onBackPressed() { if (webView.canGoBack()) webView.goBack(); else super.onBackPressed(); }
+              @Override public void onBackPressed() {
+                  if (webView.canGoBack()) webView.goBack(); else super.onBackPressed();
+              }
           }
-          EOF2
+          EOF
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
