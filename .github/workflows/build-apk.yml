@@ -20,7 +20,7 @@ jobs:
           gradle-version: '8.7'
       - name: Generate Android project
         run: |
-          mkdir -p app/src/main/java/com/mirause/app app/src/main/assets app/src/main/res/mipmap-xxxhdpi
+          mkdir -p app/src/main/java/com/mirause/leieditor app/src/main/assets app/src/main/res/mipmap-xxxhdpi
           cp index.html app/src/main/assets/index.html
           cp icon-v2-512.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cat > settings.gradle <<'EOF'
