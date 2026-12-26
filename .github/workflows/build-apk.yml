@@ -82,7 +82,7 @@ jobs:
                           startActivityForResult(i,2);
                       }});
                   }
-                  @JavascriptInterface public void saveFile(final String name, final String b64) {
+                  @JavascriptInterface public void saveFile(final String name, final String b64) { android.util.Log.d("LeiEditor","save "+name);
                       pendingSaveB64=b64;
                       runOnUiThread(new Runnable(){public void run(){
                           Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -101,7 +101,9 @@ jobs:
                       ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
                       while((n=in.read(buf))>0)b.write(buf,0,n);
                       String b64=Base64.encodeToString(b.toByteArray(),Base64.NO_WRAP);
-                      String name=uri.getLastPathSegment();
+                      String name="開啟的檔案.txt";
+                      android.database.Cursor c=getContentResolver().query(uri,null,null,null,null);
+                      if(c!=null&&c.moveToFirst()){int idx=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);if(idx>=0)name=c.getString(idx);c.close();}
                       webView.evaluateJavascript("window.onNativeFileB64(decodeURIComponent('"+java.net.URLEncoder.encode(name,"UTF-8")+"'),'"+b64+"')",null);
                   } else if(req==3&&res==RESULT_OK&&data!=null&&pendingSaveB64!=null){
                       OutputStream o=getContentResolver().openOutputStream(data.getData());
