@@ -82,7 +82,7 @@ window.onNativeFileB64=(name,b64)=>{const text=decodeURIComponent(escape(atob(b6
 window.onNativeFile=(name,text)=>{persist();docs.push({name:name,text:text});cur=docs.length-1;localStorage.setItem('lei-editor-docs',JSON.stringify(docs));load();};
 function save(){persist();const base=docs[cur].name.replace(/\.[^.]*$/,'');
  const ext=prompt('儲存檔名（可改副檔名，如 .html .md .txt .js .css .py .json）',docs[cur].name);if(!ext)return;docs[cur].name=ext;renderTabs();
- if(window.AndroidBridge){AndroidBridge.saveFile(ext,btoa(unescape(encodeURIComponent(code.value))));return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code.value],{type:'text/plain'}));a.download=docs[cur].name;a.click();}
+ if(window.AndroidBridge){try{AndroidBridge.saveFile(ext,btoa(unescape(encodeURIComponent(code.value))));}catch(e){alert('儲存錯誤：'+e);}return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code.value],{type:'text/plain'}));a.download=docs[cur].name;a.click();}
 function run(){prev.style.display='block';document.getElementById('wrap').style.display='none';nums.style.display='none';
  if(/<html|<!DOCTYPE/i.test(code.value))prev.srcdoc=code.value;
  else prev.srcdoc='<pre id=o></pre><script>const o=document.getElementById("o");console.log=(...a)=>o.textContent+=a.join(" ")+"\\n";try{'+code.value.replace(/<\/script>/g,'<\\/script>')+'}catch(e){o.textContent="錯誤："+e}<\/script>';}
