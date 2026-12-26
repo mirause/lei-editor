@@ -116,6 +116,7 @@ jobs:
                   ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(true);
                   webView.addJavascriptInterface(new Bridge(),"AndroidBridge");
                   webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient());
                   setContentView(webView);
                   webView.loadUrl("file:///android_asset/index.html");
               }
