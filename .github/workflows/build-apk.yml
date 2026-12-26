@@ -63,27 +63,63 @@ jobs:
           cat > app/src/main/java/com/mirause/app/MainActivity.java <<'EOF'
           package com.mirause.app;
           import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
           import android.os.Bundle;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
+          import android.util.Base64;
+          import android.webkit.*;
+          import android.widget.Toast;
+          import java.io.*;
           public class MainActivity extends Activity {
               private WebView webView;
-              @Override protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  webView = new WebView(this);
-                  WebSettings s = webView.getSettings();
-                  s.setJavaScriptEnabled(true);
-                  s.setDomStorageEnabled(true);
-                  s.setAllowFileAccess(true);
-                  s.setMediaPlaybackRequiresUserGesture(false);
+              private ValueCallback<Uri[]> fileCallback;
+              private String pendingSaveB64;
+              public class Bridge {
+                  @JavascriptInterface public void openFile() {
+                      runOnUiThread(new Runnable(){public void run(){
+                          Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                          i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
+                          startActivityForResult(i,2);
+                      }});
+                  }
+                  @JavascriptInterface public void saveFile(final String name, final String b64) {
+                      pendingSaveB64=b64;
+                      runOnUiThread(new Runnable(){public void run(){
+                          Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                          i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
+                          i.putExtra(Intent.EXTRA_TITLE,name);
+                          startActivityForResult(i,3);
+                      }});
+                  }
+              }
+              @Override protected void onActivityResult(int req,int res,Intent data){
+                  super.onActivityResult(req,res,data);
+                  try{
+                  if(req==2&&res==RESULT_OK&&data!=null){
+                      Uri uri=data.getData();
+                      InputStream in=getContentResolver().openInputStream(uri);
+                      ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
+                      while((n=in.read(buf))>0)b.write(buf,0,n);
+                      String b64=Base64.encodeToString(b.toByteArray(),Base64.NO_WRAP);
+                      String name=uri.getLastPathSegment();
+                      webView.evaluateJavascript("window.onNativeFileB64(decodeURIComponent('"+java.net.URLEncoder.encode(name,"UTF-8")+"'),'"+b64+"')",null);
+                  } else if(req==3&&res==RESULT_OK&&data!=null&&pendingSaveB64!=null){
+                      OutputStream o=getContentResolver().openOutputStream(data.getData());
+                      o.write(Base64.decode(pendingSaveB64,Base64.DEFAULT));o.close();pendingSaveB64=null;
+                      Toast.makeText(this,"已儲存",Toast.LENGTH_SHORT).show();
+                  }}catch(Exception e){Toast.makeText(this,"失敗："+e.getMessage(),Toast.LENGTH_LONG).show();}
+              }
+              @Override protected void onCreate(Bundle s){
+                  super.onCreate(s);
+                  webView=new WebView(this);
+                  WebSettings ws=webView.getSettings();
+                  ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(true);
+                  webView.addJavascriptInterface(new Bridge(),"AndroidBridge");
                   webView.setWebViewClient(new WebViewClient());
                   setContentView(webView);
                   webView.loadUrl("file:///android_asset/index.html");
               }
-              @Override public void onBackPressed() {
-                  if (webView.canGoBack()) webView.goBack(); else super.onBackPressed();
-              }
+              @Override public void onBackPressed(){if(webView.canGoBack())webView.goBack();else super.onBackPressed();}
           }
           EOF
       - name: Build debug APK
