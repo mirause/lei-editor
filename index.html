@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>雷的程式編輯器</title>
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1e1e2e"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1e1e2e"><link rel="apple-touch-icon" href="icon-v2-192.png">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:"Microsoft JhengHei",sans-serif;background:#1e1e2e;color:#eee;height:100dvh;display:flex;flex-direction:column}
 header{padding:6px 8px;background:#181825;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
@@ -25,14 +25,14 @@ footer{padding:5px 10px;background:#181825;color:#a6adc8;font-size:13px}
 </style></head><body>
 <header><b>⚡雷的程式編輯器⚡</b>
 <button onclick="newDoc()">➕ 新分頁</button>
-<button onclick="document.getElementById('file').click()">📂 開啟</button><input type="file" id="file" multiple hidden>
+<button onclick="openFile()">📂 開啟</button><input type="file" id="file" multiple hidden>
 <button onclick="save()">💾 下載</button>
 <button class="run" onclick="run()">▶ 預覽/執行</button>
 <button onclick="togglePrev()">👁 切換</button>
 <button onclick="toggleFind()">🔍 搜尋/取代</button>
 <button onclick="formatCode()">✨ 格式化</button>
 <button onclick="font(1)">A+</button><button onclick="font(-1)">A-</button>
-<button onclick="renameDoc()">✏️ 改名</button></header>
+<button onclick="renameDoc()">✏️ 改名</button><button onclick="undo()">↩ 上一步</button><button onclick="redo()">↪ 下一步</button></header>
 <div id="tabs"></div>
 <div id="find"><input id="q" placeholder="搜尋"><input id="r" placeholder="取代為">
 <button onclick="findNext()">下一個</button><button onclick="replaceOne()">取代</button><button onclick="replaceAll()">全部取代</button>
@@ -42,7 +42,7 @@ footer{padding:5px 10px;background:#181825;color:#a6adc8;font-size:13px}
 <script>
 const code=document.getElementById('code'),hl=document.getElementById('hl'),nums=document.getElementById('nums'),prev=document.getElementById('prev'),stat=document.getElementById('stat');
 let docs=JSON.parse(localStorage.getItem('lei-editor-docs')||'null')||[{name:'index.html',text:'<!DOCTYPE html>\n<html lang="zh-TW">\n<head><meta charset="UTF-8"><title>我的網頁</title></head>\n<body>\n<h1>⚡你好，我是雷⚡</h1>\n<button onclick="alert(\'成功！\')">點我</button>\n</body>\n</html>'}];
-let cur=0,fs=14;
+let cur=0,fs=14,undoStack=[],redoStack=[];
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function highlight(s){
  s=esc(s);
@@ -56,7 +56,7 @@ function highlight(s){
 }
 function renderTabs(){document.getElementById('tabs').innerHTML=docs.map((d,i)=>`<div class="tab ${i==cur?'on':''}" onclick="switchDoc(${i})">${esc(d.name)}<span onclick="event.stopPropagation();closeDoc(${i})">✕</span></div>`).join('');}
 function persist(){docs[cur].text=code.value;localStorage.setItem('lei-editor-docs',JSON.stringify(docs));}
-function load(){code.value=docs[cur].text;renderTabs();sync();}
+function load(){code.value=docs[cur].text;undoStack=[code.value];redoStack=[];renderTabs();sync();}
 function switchDoc(i){persist();cur=i;load();}
 function newDoc(){persist();docs.push({name:'未命名'+(docs.length+1)+'.html',text:''});cur=docs.length-1;persist();load();}
 function closeDoc(i){if(docs.length==1)return alert('至少保留一個分頁');docs.splice(i,1);cur=Math.max(0,Math.min(cur,docs.length-1));localStorage.setItem('lei-editor-docs',JSON.stringify(docs));load();}
@@ -65,7 +65,9 @@ function sync(){hl.innerHTML=highlight(code.value);hl.scrollTop=code.scrollTop;h
  const n=code.value.split('\n').length;nums.textContent=Array.from({length:n},(_,i)=>i+1).join('\n');nums.scrollTop=code.scrollTop;
  const pos=code.value.substr(0,code.selectionStart).split('\n');
  stat.textContent=docs[cur].name+'｜第 '+pos.length+' 行，第 '+pos[pos.length-1].length+' 欄｜'+n+' 行｜'+code.value.length+' 字｜自動儲存';}
-code.addEventListener('input',()=>{persist();sync();});
+code.addEventListener('input',()=>{undoStack.push(code.value);if(undoStack.length>100)undoStack.shift();redoStack=[];persist();sync();});
+function undo(){if(undoStack.length<2)return;redoStack.push(undoStack.pop());code.value=undoStack[undoStack.length-1];persist();sync();}
+function redo(){if(!redoStack.length)return;const v=redoStack.pop();undoStack.push(v);code.value=v;persist();sync();}
 code.addEventListener('scroll',sync);code.addEventListener('click',sync);code.addEventListener('keyup',sync);
 code.addEventListener('keydown',e=>{
  if(e.key==='Tab'){e.preventDefault();document.execCommand('insertText',false,'  ');}
@@ -75,7 +77,9 @@ code.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();save();}
 });
 document.getElementById('file').onchange=async e=>{persist();for(const f of e.target.files){docs.push({name:f.name,text:await f.text()});}cur=docs.length-1;persist();load();};
-function save(){persist();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code.value],{type:'text/plain'}));a.download=docs[cur].name;a.click();}
+function openFile(){if(window.AndroidBridge){AndroidBridge.openFile();}else document.getElementById('file').click();}
+window.onNativeFile=(name,text)=>{persist();docs.push({name:name,text:text});cur=docs.length-1;persist();load();alert('已開啟 '+name);};
+function save(){persist();if(window.AndroidBridge){AndroidBridge.saveFile(docs[cur].name,code.value);return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code.value],{type:'text/plain'}));a.download=docs[cur].name;a.click();}
 function run(){prev.style.display='block';document.getElementById('wrap').style.display='none';nums.style.display='none';
  if(/<html|<!DOCTYPE/i.test(code.value))prev.srcdoc=code.value;
  else prev.srcdoc='<pre id=o></pre><script>const o=document.getElementById("o");console.log=(...a)=>o.textContent+=a.join(" ")+"\\n";try{'+code.value.replace(/<\/script>/g,'<\\/script>')+'}catch(e){o.textContent="錯誤："+e}<\/script>';}
